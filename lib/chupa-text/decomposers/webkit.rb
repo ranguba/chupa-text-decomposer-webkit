@@ -66,20 +66,21 @@ module ChupaText
       def decompose(data)
         body = data.source.body
         uri = data.source.uri.to_s
-        output = Tempfile.new(["chupa-text-decomposer-webkit", ".png"])
-        width, height = data.expected_screenshot_size
-        if IN_PROCESS
-          screenshoter = ChupaTextDecomposerWebKit::Screenshoter.new(logger)
-          screenshoter.run(body, uri, output.path, width, height)
-        else
-          screenshoter = ExternalScreenshoter.new
-          screenshoter.run(data.source.path, uri, output.path, width, height)
-        end
-        unless File.size(output.path).zero?
-          png = output.read
-          data.screenshot = Screenshot.new("image/png",
-                                           [png].pack("m*"),
-                                           "base64")
+        Tempfile.create(["chupa-text-decomposer-webkit", ".png"]) do |output|
+          width, height = data.expected_screenshot_size
+          if IN_PROCESS
+            screenshoter = ChupaTextDecomposerWebKit::Screenshoter.new(logger)
+            screenshoter.run(body, uri, output.path, width, height)
+          else
+            screenshoter = ExternalScreenshoter.new
+            screenshoter.run(data.source.path, uri, output.path, width, height)
+          end
+          unless File.size(output.path).zero?
+            png = output.read
+            data.screenshot = Screenshot.new("image/png",
+                                             [png].pack("m*"),
+                                             "base64")
+          end
         end
         data[AVAILABLE_ATTRIBUTE_NAME] = !data.screenshot.nil?
         yield(data)
@@ -100,47 +101,49 @@ module ChupaText
         end
 
         def run(html_path, uri, output_path, width, height)
-          output_read, output_write = IO.pipe
-          error_output = Tempfile.new("chupa-text-decomposer-webkit-error")
-          output_reader = Thread.new do
-            loop do
-              IO.select([output_read])
-              line = output_read.gets
-              break if line.nil?
+          IO.pipe do |output_read, output_write|
+            Tempfile.create("chupa-text-decomposer-webkit-error") do |error_output|
+              output_reader = Thread.new do
+                loop do
+                  IO.select([output_read])
+                  line = output_read.gets
+                  break if line.nil?
 
-              case line.chomp
-              when /\Adebug: /
-                debug($POSTMATCH)
-              when /\Aerror: /
-                error($POSTMATCH)
+                  case line.chomp
+                  when /\Adebug: /
+                    debug($POSTMATCH)
+                  when /\Aerror: /
+                    error($POSTMATCH)
+                  end
+                end
               end
-            end
-          end
-          successed = @command.run(@screenshoter,
-                                   html_path.to_s,
-                                   uri,
-                                   output_path,
-                                   width.to_s,
-                                   height.to_s,
-                                   {
-                                     :spawn_options => {
-                                       :out => output_write,
-                                       :err => error_output.path,
-                                     },
-                                   })
-          output_write.close
-          output_reader.join
+              successed = @command.run(@screenshoter,
+                                       html_path.to_s,
+                                       uri,
+                                       output_path,
+                                       width.to_s,
+                                       height.to_s,
+                                       {
+                                         :spawn_options => {
+                                           :out => output_write,
+                                           :err => error_output.path,
+                                         },
+                                       })
+              output_write.close
+              output_reader.join
 
-          unless successed
-            error do
-              message = "failed to external screenshoter: #{uri}: "
-              message << "#{@command.path} #{@screenshoter}"
-              "#{log_tag}[external-screenshoter][run][failed] #{message}"
-            end
-          end
-          unless error_output.size.zero?
-            error_output.each_line do |line|
-              error(line)
+              unless successed
+                error do
+                  message = "failed to external screenshoter: #{uri}: "
+                  message << "#{@command.path} #{@screenshoter}"
+                  "#{log_tag}[external-screenshoter][run][failed] #{message}"
+                end
+              end
+              unless error_output.size.zero?
+                error_output.each_line do |line|
+                  error(line)
+                end
+              end
             end
           end
         end

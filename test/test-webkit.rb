@@ -15,6 +15,7 @@
 # Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 
 require "pathname"
+require "tmpdir"
 require "gdk_pixbuf2"
 
 class TestWebKit < Test::Unit::TestCase
@@ -31,6 +32,13 @@ class TestWebKit < Test::Unit::TestCase
                    },
                  ],
                  decompose(fixture_path("hello.html")))
+  end
+
+  def test_temporary_files_removed
+    pattern = File.join(Dir.tmpdir, "chupa-text-decomposer-webkit*")
+    temporary_files = Dir.glob(pattern).sort
+    decompose(fixture_path("hello.html"))
+    assert_equal(temporary_files, Dir.glob(pattern).sort)
   end
 
   private
