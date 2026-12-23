@@ -1,5 +1,13 @@
 # News
 
+## 1.0.9: 2026-12-23
+
+### Fixes
+
+  * Fixed a bug that file descriptors and temporary files were leaked until GC when a screenshot was taken.
+
+    * They kept increasing in a long-running process such as ChupaText HTTP server.
+
 ## 1.0.8: 2024-09-22
 
 ### Fixes
