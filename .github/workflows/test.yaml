@@ -26,9 +26,9 @@ jobs:
       fail-fast: false
       matrix:
         ruby-version:
-          - "3.2"
           - "3.3"
           - "3.4"
+          - "4.0"
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -41,8 +41,5 @@ jobs:
         run:
           bundle install
       - name: Test
-        # TODO: No test
-        if: |
-          false
         run: |
-          bundle exec ruby test/run-test.rb
+          xvfb-run bundle exec ruby test/run-test.rb

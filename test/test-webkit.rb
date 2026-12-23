@@ -22,6 +22,17 @@ class TestWebKit < Test::Unit::TestCase
     @options = {}
   end
 
+  def test_basic
+    assert_equal([
+                   {
+                     mime_type: "image/png",
+                     encoding: "base64",
+                     available: true,
+                   },
+                 ],
+                 decompose(fixture_path("hello.html")))
+  end
+
   private
   def decomposer
     ChupaText::Decomposers::WebKit.new(@options)
@@ -32,5 +43,18 @@ class TestWebKit < Test::Unit::TestCase
     base_path.join(*components)
   end
 
-  # TODO
+  def decompose(path)
+    input_data = ChupaText::InputData.new(path)
+    text_data = ChupaText::TextData.new("", source_data: input_data)
+    decomposed = []
+    decomposer.decompose(text_data) do |decomposed_data|
+      screenshot = decomposed_data.screenshot
+      decomposed << {
+        mime_type: screenshot.mime_type,
+        encoding: screenshot.encoding,
+        available: decomposed_data["decomposer-webkit-screenshot-available"],
+      }
+    end
+    decomposed
+  end
 end
